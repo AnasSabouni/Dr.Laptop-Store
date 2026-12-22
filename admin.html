@@ -449,6 +449,47 @@
             </div>
         </div>
 
+        <!-- إعدادات العملة وسعر الصرف -->
+        <div class="form-container" id="currency-settings-section">
+            <h2><i class="fas fa-exchange-alt"></i> إعدادات العملة وسعر الصرف</h2>
+            <p style="color: #666; margin-bottom: 20px;">
+                يتم حفظ أسعار المنتجات داخلياً بالدولار ($) وتُعرض للزوار تلقائياً بالليرة السورية حسب سعر الصرف أدناه.
+            </p>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-top: 15px;">
+                <div class="form-group">
+                    <label for="exchange-rate-input">سعر الصرف (1 $ كم يساوي ليرة؟) *</label>
+                    <input type="number" id="exchange-rate-input" class="form-control" min="0.01" step="any" placeholder="مثال: 145" oninput="updateCurrencyPreview()">
+                </div>
+                <div class="form-group">
+                    <label for="currency-symbol-input">رمز العملة</label>
+                    <input type="text" id="currency-symbol-input" class="form-control" value="ل.س" placeholder="ل.س" oninput="updateCurrencyPreview()">
+                </div>
+                <div class="form-group">
+                    <label for="currency-round-select">التقريب لأقرب</label>
+                    <select id="currency-round-select" class="form-control" onchange="updateCurrencyPreview()">
+                        <option value="1">بدون تقريب إضافي (عدد صحيح)</option>
+                        <option value="5">أقرب 5</option>
+                        <option value="10">أقرب 10</option>
+                        <option value="50">أقرب 50</option>
+                        <option value="100">أقرب 100</option>
+                        <option value="500">أقرب 500</option>
+                        <option value="1000">أقرب 1,000</option>
+                    </select>
+                </div>
+            </div>
+            <div id="currency-preview-box" style="margin: 10px 0 15px; padding: 12px 16px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; color: #1e40af; font-weight: 600;">
+                مثال: 100 $ = 14,500 ل.س
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <button type="button" class="btn btn-primary" id="save-currency-btn" onclick="saveCurrencySettings()">
+                    <i class="fas fa-save"></i> حفظ وتطبيق سعر الصرف
+                </button>
+                <button type="button" class="btn btn-outline" onclick="downloadSettingsJson()">
+                    <i class="fas fa-download"></i> تحميل ملف settings.json
+                </button>
+            </div>
+        </div>
+
         <!-- إعدادات GitHub -->
         <div class="form-container">
             <h2><i class="fab fa-github"></i> إعدادات الربط مع السحابة (GitHub)</h2>
@@ -503,7 +544,8 @@
                         
                         <div class="form-group">
                             <label for="product-price">السعر ($) *</label>
-                            <input type="number" id="product-price" class="form-control" placeholder="مثال: 1200" required min="0" step="0.01">
+                            <input type="number" id="product-price" class="form-control" placeholder="مثال: 1200" required min="0" step="0.01" oninput="updatePriceInputHint('product-price', 'product-price-syp-hint')">
+                            <small id="product-price-syp-hint" style="color: #2563eb; display: block; margin-top: 6px; font-weight: 600;"></small>
                         </div>
                         
                         <div class="form-group">
@@ -625,7 +667,8 @@
                             
                             <div class="form-group">
                                 <label for="accessory-price">السعر ($) *</label>
-                                <input type="number" id="accessory-price" class="form-control" placeholder="مثال: 50" min="0" step="0.01" required>
+                                <input type="number" id="accessory-price" class="form-control" placeholder="مثال: 50" min="0" step="0.01" required oninput="updatePriceInputHint('accessory-price', 'accessory-price-syp-hint')">
+                                <small id="accessory-price-syp-hint" style="color: #2563eb; display: block; margin-top: 6px; font-weight: 600;"></small>
                             </div>
                             
                             <div class="form-group">
@@ -782,6 +825,7 @@
 
     <!-- JavaScript -->
     <script src="admin-login.js"></script>
+    <script src="currency.js"></script>
     <script src="app.js"></script>
     <script src="image-upload.js"></script>
     
@@ -790,6 +834,12 @@
         document.addEventListener('DOMContentLoaded', async function() {
             // تحميل معلومات المستخدم
             loadUserInfo();
+            
+            // تحميل إعدادات العملة وسعر الصرف
+            if (window.CurrencyManager) {
+                await CurrencyManager.load();
+            }
+            populateCurrencyForm();
             
             // تحميل المنتجات
             loadProductsInAdmin();
@@ -865,16 +915,22 @@
                     </td>
                     <td>
                         ${product.discount > 0 ? `
-                            <div style="text-decoration: line-through; color: #999; font-size: 0.9rem;">
-                                ${product.price.toLocaleString('ar-SA')}
+                            <div style="text-decoration: line-through; color: #999; font-size: 0.85rem;">
+                                ${CurrencyManager.formatSyp(product.price)}
                             </div>
                             <div style="color: #3b82f6; font-weight: bold;">
-                                ${(product.price * (1 - product.discount/100)).toLocaleString('ar-SA')} $
+                                ${CurrencyManager.formatSyp(product.price * (1 - product.discount/100))}
                                 <span style="color: #ef4444; font-size: 0.8rem;">(${product.discount}%)</span>
+                            </div>
+                            <div style="color: #64748b; font-size: 0.78rem;">
+                                (${CurrencyManager.formatUsd(product.price * (1 - product.discount/100))})
                             </div>
                         ` : `
                             <div style="color: #3b82f6; font-weight: bold;">
-                                ${product.price.toLocaleString('ar-SA')} $
+                                ${CurrencyManager.formatSyp(product.price)}
+                            </div>
+                            <div style="color: #64748b; font-size: 0.78rem;">
+                                (${CurrencyManager.formatUsd(product.price)})
                             </div>
                         `}
                     </td>
@@ -919,13 +975,13 @@
             const categories = [...new Set(products.map(p => p.category).filter(Boolean))];
             document.getElementById('categories-count').textContent = categories.length;
             
-            const totalValue = products.reduce((sum, product) => {
-                const price = product.discount > 0 ? 
+            const totalValueSyp = products.reduce((sum, product) => {
+                const usdPrice = product.discount > 0 ? 
                     product.price * (1 - product.discount/100) : 
                     product.price;
-                return sum + price;
+                return sum + CurrencyManager.toSyp(usdPrice);
             }, 0);
-            document.getElementById('total-value').textContent = totalValue.toLocaleString('ar-SA') + ' $';
+            document.getElementById('total-value').textContent = CurrencyManager.formatRawSyp(totalValueSyp);
         }
 
         // === إعداد أحداث لوحة التحكم ===
@@ -1193,6 +1249,7 @@
                 
                 document.getElementById('accessory-name').value = product.name;
                 document.getElementById('accessory-price').value = product.price;
+                updatePriceInputHint('accessory-price', 'accessory-price-syp-hint');
                 document.getElementById('accessory-description').value = product.description || '';
                 document.getElementById('accessory-image').value = product.mainImage || product.image;
                 document.getElementById('accessory-discount').value = product.discount || 0;
@@ -1204,6 +1261,7 @@
                 switchProductType('laptop');
                 
                 document.getElementById('product-price').value = product.price;
+                updatePriceInputHint('product-price', 'product-price-syp-hint');
                 document.getElementById('product-description').value = product.description || '';
                 document.getElementById('product-image').value = product.mainImage || product.image;
                 document.getElementById('product-category').value = product.category || 'gaming';
@@ -1264,6 +1322,8 @@
                 document.getElementById('accessory-discount').value = 0;
                 document.getElementById('accessory-in-stock').checked = true;
             }
+            updatePriceInputHint('product-price', 'product-price-syp-hint');
+            updatePriceInputHint('accessory-price', 'accessory-price-syp-hint');
         }
 
         function previewProduct() {
@@ -1319,12 +1379,18 @@
                         <div class="price">
                             ${formData.discount > 0 ? `
                                 <span class="discount">خصم ${formData.discount}%</span>
-                                ${(formData.price * (1 - formData.discount/100)).toLocaleString('ar-SA')} $
+                                ${CurrencyManager.formatSyp(formData.price * (1 - formData.discount/100))}
                                 <div style="text-decoration: line-through; color: #999; font-size: 1rem;">
-                                    ${formData.price.toLocaleString('ar-SA')} $
+                                    ${CurrencyManager.formatSyp(formData.price)}
+                                </div>
+                                <div style="color: #64748b; font-size: 0.95rem; margin-top: 6px;">
+                                    (${CurrencyManager.formatUsd(formData.price * (1 - formData.discount/100))})
                                 </div>
                             ` : `
-                                ${formData.price.toLocaleString('ar-SA')} $
+                                ${CurrencyManager.formatSyp(formData.price)}
+                                <div style="color: #64748b; font-size: 0.95rem; margin-top: 6px;">
+                                    (${CurrencyManager.formatUsd(formData.price)})
+                                </div>
                             `}
                         </div>
                         <button onclick="window.close()" style="background: #3b82f6; color: white; border: none; padding: 12px 30px; border-radius: 8px; cursor: pointer;">
@@ -1576,6 +1642,137 @@
             } finally {
                 submitBtn.innerHTML = originalText;
                 submitBtn.disabled = false;
+            }
+        }
+
+        // === إدارة العملة وسعر الصرف ===
+        function populateCurrencyForm() {
+            if (!window.CurrencyManager) return;
+            const s = CurrencyManager.getSettings();
+            const rateInput = document.getElementById('exchange-rate-input');
+            const symbolInput = document.getElementById('currency-symbol-input');
+            const roundSelect = document.getElementById('currency-round-select');
+            if (rateInput) rateInput.value = s.exchangeRate;
+            if (symbolInput) symbolInput.value = s.currencySymbol;
+            if (roundSelect) roundSelect.value = String(s.roundTo || 1);
+            updateCurrencyPreview();
+            updatePriceInputHint('product-price', 'product-price-syp-hint');
+            updatePriceInputHint('accessory-price', 'accessory-price-syp-hint');
+        }
+
+        function readCurrencyFormValues() {
+            const rateVal = parseFloat(document.getElementById('exchange-rate-input')?.value);
+            const symbolVal = (document.getElementById('currency-symbol-input')?.value || '').trim() || 'ل.س';
+            const roundVal = parseInt(document.getElementById('currency-round-select')?.value, 10) || 1;
+            return { rateVal, symbolVal, roundVal };
+        }
+
+        function updateCurrencyPreview() {
+            const box = document.getElementById('currency-preview-box');
+            if (!box) return;
+            const { rateVal, symbolVal, roundVal } = readCurrencyFormValues();
+            if (!Number.isFinite(rateVal) || rateVal <= 0) {
+                box.textContent = 'أدخل سعر صرف صالح أكبر من 0';
+                return;
+            }
+            const raw = 100 * rateVal;
+            const converted = roundVal > 1 ? Math.round(raw / roundVal) * roundVal : Math.round(raw);
+            box.textContent = `مثال: 100 $ = ${converted.toLocaleString('ar-SA')} ${symbolVal}`;
+        }
+
+        function updatePriceInputHint(inputId, hintId) {
+            const input = document.getElementById(inputId);
+            const hint = document.getElementById(hintId);
+            if (!input || !hint || !window.CurrencyManager) return;
+            const val = parseFloat(input.value);
+            if (!Number.isFinite(val) || val <= 0) {
+                hint.textContent = '';
+                return;
+            }
+            hint.textContent = `المعروض في المتجر: ≈ ${CurrencyManager.formatSyp(val)}`;
+        }
+
+        async function saveCurrencySettings() {
+            const { rateVal, symbolVal, roundVal } = readCurrencyFormValues();
+            if (!Number.isFinite(rateVal) || rateVal <= 0) {
+                alert('الرجاء إدخال سعر صرف صالح أكبر من 0');
+                return;
+            }
+            const saved = CurrencyManager.saveLocal({
+                exchangeRate: rateVal,
+                currencySymbol: symbolVal,
+                currencyCode: 'SYP',
+                roundTo: roundVal
+            });
+            updateCurrencyPreview();
+            updatePriceInputHint('product-price', 'product-price-syp-hint');
+            updatePriceInputHint('accessory-price', 'accessory-price-syp-hint');
+            loadProductsInAdmin();
+            updateStats();
+
+            const gh = JSON.parse(localStorage.getItem('github_settings') || '{}');
+            if (gh.token && gh.owner && gh.repo) {
+                await syncSettingsToGitHub(saved);
+            } else {
+                alert('تم حفظ وتطبيق سعر الصرف محلياً بنجاح!\nلنشره لجميع الزوار تلقائياً، أكمل إعدادات GitHub أو حمّل ملف settings.json وارفعه إلى الموقع.');
+            }
+        }
+
+        function downloadSettingsJson() {
+            const s = CurrencyManager.getSettings();
+            const blob = new Blob([JSON.stringify(s, null, 2)], { type: 'application/json;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'settings.json';
+            link.click();
+        }
+
+        async function syncSettingsToGitHub(currencySettings) {
+            const gh = JSON.parse(localStorage.getItem('github_settings') || '{}');
+            if (!gh.token || !gh.owner || !gh.repo) return;
+
+            const btn = document.getElementById('save-currency-btn');
+            const originalText = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري رفع سعر الصرف...';
+                btn.disabled = true;
+            }
+
+            try {
+                const path = 'settings.json';
+                const url = `https://api.github.com/repos/${gh.owner}/${gh.repo}/contents/${path}`;
+
+                let sha = '';
+                const getRes = await fetch(url, { headers: { 'Authorization': `Bearer ${gh.token}` } });
+                if (getRes.ok) {
+                    const data = await getRes.json();
+                    sha = data.sha;
+                }
+
+                const jsonStr = JSON.stringify(currencySettings, null, 2);
+                const content = utf8_to_b64(jsonStr);
+                const body = { message: 'تحديث سعر الصرف من لوحة التحكم', content };
+                if (sha) body.sha = sha;
+
+                const putRes = await fetch(url, {
+                    method: 'PUT',
+                    headers: { 'Authorization': `Bearer ${gh.token}`, 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+
+                if (putRes.ok) {
+                    alert('تم حفظ ورفع سعر الصرف بنجاح! سيظهر لجميع الزوار خلال لحظات.');
+                } else {
+                    const errorData = await putRes.json();
+                    alert('تم الحفظ محلياً، لكن فشل رفع settings.json إلى GitHub: ' + errorData.message);
+                }
+            } catch (error) {
+                alert('تم الحفظ محلياً، لكن فشل الاتصال بخوادم GitHub.');
+            } finally {
+                if (btn) {
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                }
             }
         }
     </script>

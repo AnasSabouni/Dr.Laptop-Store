@@ -104,7 +104,7 @@ class CartManager {
         if (!container) return;
         if (this.items.length === 0) {
             container.innerHTML = `<div class="empty-cart"><i class="fas fa-shopping-cart"></i><h4>سلة التسوق فارغة</h4><p>أضف بعض المنتجات من المتجر</p></div>`;
-            if (totalElement) totalElement.textContent = '0 $';
+            if (totalElement) totalElement.textContent = CurrencyManager.formatRawSyp(0);
             return;
         }
         container.innerHTML = this.items.map(item => `
@@ -112,7 +112,7 @@ class CartManager {
                 <img src="${item.image}" alt="${item.name}">
                 <div class="cart-item-details">
                     <div class="cart-item-title">${item.name}</div>
-                    <div class="cart-item-price">${this.formatPrice(item.price)} $</div>
+                    <div class="cart-item-price">${this.formatPrice(item.price)}</div>
                     <div class="cart-item-controls">
                         <button class="quantity-btn" onclick="cart.updateQuantity(${item.id}, -1)">-</button>
                         <span>${item.quantity}</span>
@@ -122,7 +122,11 @@ class CartManager {
                 </div>
             </div>
         `).join('');
-        if (totalElement) totalElement.textContent = this.formatPrice(this.getTotal()) + ' $';
+        if (totalElement) totalElement.textContent = CurrencyManager.formatRawSyp(this.getTotalSyp());
+    }
+
+    getTotalSyp() {
+        return this.items.reduce((total, item) => total + (CurrencyManager.toSyp(item.price) * item.quantity), 0);
     }
 
     showNotification(message) {
@@ -138,7 +142,7 @@ class CartManager {
         setTimeout(() => notification.remove(), 3000);
     }
 
-    formatPrice(price) { return price.toLocaleString('ar-SA'); }
+    formatPrice(price) { return CurrencyManager.formatSyp(price); }
 }
 
 class ProductManager {
@@ -259,8 +263,8 @@ class ProductManager {
                         ${product.specs && product.specs.storage ? `<span class="product-spec">${product.specs.storage}</span>` : ''}
                     </div>
                     <div class="product-price">
-                        ${product.discount > 0 ? `<span class="original-price">${product.price.toLocaleString('ar-SA')} $</span>` : ''}
-                        <span class="current-price">${product.discount > 0 ? (product.price * (1 - product.discount/100)).toLocaleString('ar-SA') : product.price.toLocaleString('ar-SA')} $</span>
+                        ${product.discount > 0 ? `<span class="original-price">${CurrencyManager.formatSyp(product.price)}</span>` : ''}
+                        <span class="current-price">${CurrencyManager.formatSyp(product.discount > 0 ? product.price * (1 - product.discount/100) : product.price)}</span>
                     </div>
                     <div class="product-actions">
                         <button class="add-to-cart" onclick="cart.add(${product.id})"><i class="fas fa-cart-plus"></i> أضف للسلة</button>
@@ -295,12 +299,12 @@ function showProductDetails(productId) {
                                 ${product.specs.display ? `<li><strong>الشاشة:</strong> ${product.specs.display}</li>` : ''}
                             </ul>
                         </div>
-                        <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 25px;">
+                        <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 25px; flex-wrap: wrap;">
                             ${product.discount > 0 ? `
-                                <span style="text-decoration: line-through; color: #94a3b8;">${product.price.toLocaleString('ar-SA')} $</span>
-                                <span style="font-size: 1.8rem; font-weight: 800; color: #3b82f6;">${(product.price * (1 - product.discount/100)).toLocaleString('ar-SA')} $</span>
+                                <span style="text-decoration: line-through; color: #94a3b8;">${CurrencyManager.formatSyp(product.price)}</span>
+                                <span style="font-size: 1.8rem; font-weight: 800; color: #3b82f6;">${CurrencyManager.formatSyp(product.price * (1 - product.discount/100))}</span>
                                 <span style="background: #ef4444; color: white; padding: 5px 10px; border-radius: 20px;">خصم ${product.discount}%</span>
-                            ` : `<span style="font-size: 1.8rem; font-weight: 800; color: #3b82f6;">${product.price.toLocaleString('ar-SA')} $</span>`}
+                            ` : `<span style="font-size: 1.8rem; font-weight: 800; color: #3b82f6;">${CurrencyManager.formatSyp(product.price)}</span>`}
                         </div>
                         <button onclick="cart.add(${product.id}); closeModal();" style="background: #3b82f6; color: white; border: none; padding: 15px 30px; border-radius: 8px; font-size: 1.1rem; cursor: pointer; width: 100%;"><i class="fas fa-cart-plus"></i> أضف إلى السلة</button>
                     </div>
@@ -341,8 +345,11 @@ function setupMobileMenu() {
 
 let cart, productManager;
 
-// جلب المنتجات فورياً من GitHub عبر JSON
+// جلب المنتجات وإعدادات سعر الصرف فورياً من JSON
 document.addEventListener('DOMContentLoaded', async function() {
+    if (window.CurrencyManager) {
+        await CurrencyManager.load();
+    }
     try {
         const response = await fetch('products.json?t=' + new Date().getTime());
         if (response.ok) {
@@ -433,10 +440,11 @@ function setupEventListeners() {
             let message = "مرحباً دكتور لابتوب، أود طلب المنتجات التالية:\n\n";
             
             cart.items.forEach((item, index) => {
-                message += `${index + 1}- ${item.name} (الكمية: ${item.quantity}) - ${cart.formatPrice(item.price * item.quantity)} $\n`;
+                const lineTotalSyp = CurrencyManager.toSyp(item.price) * item.quantity;
+                message += `${index + 1}- ${item.name} (الكمية: ${item.quantity}) - ${CurrencyManager.formatRawSyp(lineTotalSyp)}\n`;
             });
             
-            message += `\nالمجموع الكلي: ${cart.formatPrice(cart.getTotal())} $\n`;
+            message += `\nالمجموع الكلي: ${CurrencyManager.formatRawSyp(cart.getTotalSyp())}\n`;
 
             // نستخدم رابط الواتس القياسي مع الرقم الموجود في الموقع لضمان قبول النص الديناميكي بشكل سليم
             const whatsappUrl = `https://api.whatsapp.com/send?phone=963962400291&text=${encodeURIComponent(message)}`;

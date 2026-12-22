@@ -377,8 +377,8 @@
                     <div class="stat-card-label">عدد الطلبات</div>
                 </div>
                 <div class="stat-card">
-                    <i class="fas fa-dollar-sign"></i>
-                    <div class="stat-card-value" id="total-revenue">0</div>
+                    <i class="fas fa-coins"></i>
+                    <div class="stat-card-value" id="total-revenue">0 ل.س</div>
                     <div class="stat-card-label">إجمالي المبيعات</div>
                 </div>
             </div>
@@ -425,6 +425,7 @@
         </div>
     </div>
 
+    <script src="currency.js"></script>
     <script>
         // جلب البيانات من localStorage
         function getCustomersData() {
@@ -457,7 +458,7 @@
                     <td>
                         <span class="province-badge">${customer.province}</span>
                     </td>
-                    <td><strong>${customer.totalAmount.toLocaleString('ar-SA')} $</strong></td>
+                    <td><strong>${CurrencyManager.formatSyp(customer.totalAmount)}</strong></td>
                     <td>${customer.date}</td>
                     <td>
                         <button class="btn btn-primary" onclick="viewDetails(${index})" style="padding: 6px 12px; font-size: 0.9rem;">
@@ -474,11 +475,11 @@
         function updateStats(data) {
             const totalCustomers = data.length;
             const totalOrders = data.reduce((sum, customer) => sum + customer.orderItems.length, 0);
-            const totalRevenue = data.reduce((sum, customer) => sum + customer.totalAmount, 0);
+            const totalRevenue = data.reduce((sum, customer) => sum + CurrencyManager.toSyp(customer.totalAmount), 0);
 
             document.getElementById('total-customers').textContent = totalCustomers;
             document.getElementById('total-orders').textContent = totalOrders;
-            document.getElementById('total-revenue').textContent = totalRevenue.toLocaleString('ar-SA');
+            document.getElementById('total-revenue').textContent = CurrencyManager.formatRawSyp(totalRevenue);
         }
 
         // عرض التفاصيل
@@ -494,7 +495,7 @@
                         <div class="items-list-item-name">${item.name}</div>
                         <div class="items-list-item-qty">الكمية: ${item.quantity}</div>
                     </div>
-                    <div class="items-list-item-price">${(item.price * item.quantity).toLocaleString('ar-SA')} $</div>
+                    <div class="items-list-item-price">${CurrencyManager.formatRawSyp(CurrencyManager.toSyp(item.price) * item.quantity)}</div>
                 </div>
             `).join('');
 
@@ -540,7 +541,7 @@
 
                         <div class="modal-field total-section">
                             <span class="modal-field-label">المجموع النهائي</span>
-                            <div class="total-amount">${customer.totalAmount.toLocaleString('ar-SA')} $</div>
+                            <div class="total-amount">${CurrencyManager.formatSyp(customer.totalAmount)}</div>
                         </div>
 
                         <div class="modal-field">
@@ -594,9 +595,9 @@
                 return;
             }
 
-            let csv = 'الاسم,الهاتف,المحافظة,المجموع,البيانات\n';
+            let csv = `الاسم,الهاتف,المحافظة,المجموع (${CurrencyManager.getSymbol()}),التاريخ\n`;
             data.forEach(customer => {
-                csv += `"${customer.name}","${customer.phone}","${customer.province}","${customer.totalAmount}","${customer.date}"\n`;
+                csv += `"${customer.name}","${customer.phone}","${customer.province}","${CurrencyManager.toSyp(customer.totalAmount)}","${customer.date}"\n`;
             });
 
             const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -615,7 +616,10 @@
         }
 
         // التحميل الأولي
-        window.addEventListener('DOMContentLoaded', function() {
+        window.addEventListener('DOMContentLoaded', async function() {
+            if (window.CurrencyManager) {
+                await CurrencyManager.load();
+            }
             loadTable();
         });
     </script>
