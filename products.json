@@ -222,7 +222,7 @@
     ],
     "category": "business",
     "discount": 0,
-    "inStock": true,
+    "inStock": false,
     "specs": {
       "processor": "i5 6th",
       "ram": "8GB DDR4",
