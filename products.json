@@ -1,5 +1,23 @@
 [
   {
+    "id": 1798057543486,
+    "rating": 4.5,
+    "dateAdded": "2026-12-23T20:25:43.486Z",
+    "name": "حامل شاشات ثلاثي HNCM3",
+    "price": 85,
+    "currency": "USD",
+    "description": "جديد \nفولاذ مقاوم للصدأ متين جدا\nيتسع لثلاث شاشات 32 بوصة",
+    "category": "accessories",
+    "discount": 0,
+    "inStock": true,
+    "image": "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=400",
+    "mainImage": "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=400",
+    "images": [
+      "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=400"
+    ],
+    "specs": {}
+  },
+  {
     "id": 1788381118713,
     "rating": 4.5,
     "dateAdded": "2026-09-02T20:31:58.713Z",
