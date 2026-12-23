@@ -78,7 +78,7 @@
     ],
     "category": "gaming",
     "discount": 4,
-    "inStock": true,
+    "inStock": false,
     "specs": {
       "processor": "i7 14800H",
       "ram": "16GB DDR5",
