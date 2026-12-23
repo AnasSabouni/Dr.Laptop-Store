@@ -328,7 +328,7 @@
     ],
     "category": "premium",
     "discount": 0,
-    "inStock": true,
+    "inStock": false,
     "specs": {
       "processor": "i7 12th",
       "ram": "16GB DDR4",
