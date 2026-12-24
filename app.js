@@ -365,34 +365,50 @@ let cart, productManager;
 
 // جلب المنتجات وإعدادات سعر الصرف فورياً من JSON
 document.addEventListener('DOMContentLoaded', async function() {
+    cart = new CartManager();
+    productManager = new ProductManager();
+    window.cart = cart;
+    window.productManager = productManager;
+
+    setupEventListeners();
+    setupScrollToTop();
+    setupMobileMenu();
+    cart.render();
+
+    const loadingProducts = document.getElementById('loading-products');
+    if (loadingProducts) loadingProducts.style.display = 'none';
+
+    const loading = document.getElementById('loading');
+    setTimeout(() => {
+        if (loading) loading.style.display = 'none';
+    }, 1000);
+
+    let updated = false;
     if (window.CurrencyManager) {
         await CurrencyManager.load();
+        updated = true;
     }
     try {
         const response = await fetch('products.json?t=' + new Date().getTime());
         if (response.ok) {
             const data = await response.json();
             StorageManager.saveProducts(data);
+            productManager.products = data;
+            updated = true;
         }
     } catch (e) {
         console.warn('استخدام النسخة المحلية نظراً لعدم توفر products.json');
     }
 
-    setTimeout(() => {
-        const loading = document.getElementById('loading');
-        if (loading) loading.style.display = 'none';
-    }, 1000);
-   
-    const loadingProducts = document.getElementById('loading-products');
-    if (loadingProducts) loadingProducts.style.display = 'none';
+    if (loading) loading.style.display = 'none';
 
-    cart = new CartManager();
-    productManager = new ProductManager();
-   
-    setupEventListeners();
-    setupScrollToTop();
-    setupMobileMenu();
-    cart.render();
+    if (updated) {
+        cart.render();
+        const productsArea = document.getElementById('products-area');
+        if (productsArea && productsArea.style.display !== 'none') {
+            productManager.render();
+        }
+    }
 });
 
 function setupEventListeners() {
@@ -421,31 +437,50 @@ function setupEventListeners() {
 
     function revealProductsArea() { if (productsArea) productsArea.style.display = 'block'; }
 
-    function selectSection(filter) {
+    const sectionButtons = {
+        laptops: showLaptopsBtn,
+        computers: showComputersBtn,
+        accessories: showAccessoriesBtn
+    };
+
+    function updateSectionButtons(activeFilter) {
+        Object.entries(sectionButtons).forEach(([key, el]) => {
+            if (!el) return;
+            const isActive = key === activeFilter;
+            el.classList.toggle('active-section', isActive);
+            el.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+        });
+    }
+
+    function selectSection(filter, shouldScroll = false) {
         revealProductsArea();
         document.querySelectorAll('#product-filters .filter-btn').forEach(b => b.classList.remove('active'));
         const btn = document.querySelector(`#product-filters .filter-btn[data-filter="${filter}"]`);
         if (btn) btn.classList.add('active');
+        updateSectionButtons(filter);
         productManager.filterByCategory(filter);
+        if (shouldScroll && productsArea) {
+            productsArea.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
     }
 
     if (showLaptopsBtn) {
-        showLaptopsBtn.addEventListener('click', () => selectSection('laptops'));
+        showLaptopsBtn.addEventListener('click', () => selectSection('laptops', true));
     }
 
     if (showComputersBtn) {
-        showComputersBtn.addEventListener('click', () => selectSection('computers'));
+        showComputersBtn.addEventListener('click', () => selectSection('computers', true));
     }
 
     if (showAccessoriesBtn) {
-        showAccessoriesBtn.addEventListener('click', () => selectSection('accessories'));
+        showAccessoriesBtn.addEventListener('click', () => selectSection('accessories', true));
     }
 
     document.querySelectorAll('.category-card[data-category]').forEach(card => {
         card.style.cursor = 'pointer';
         card.addEventListener('click', () => {
             const cat = card.dataset.category;
-            selectSection(cat);
+            selectSection(cat, false);
             const productsEl = document.getElementById('products');
             if (productsEl) productsEl.scrollIntoView({ behavior: 'smooth' });
         });
