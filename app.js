@@ -176,23 +176,27 @@ class ProductManager {
         let products = productsToShow;
         if (!products) {
             if (this.currentFilter === 'all' || !this.currentFilter) { products = this.products; }
-            else if (this.currentFilter === 'laptops') { products = this.products.filter(p => p.category !== 'accessories'); }
+            else if (this.currentFilter === 'laptops') { products = this.products.filter(p => p.category !== 'accessories' && p.category !== 'computers'); }
+            else if (this.currentFilter === 'computers') { products = this.products.filter(p => p.category === 'computers'); }
             else if (this.currentFilter === 'accessories') { products = this.products.filter(p => p.category === 'accessories'); }
             else { products = this.products.filter(p => p.category === this.currentFilter); }
         }
 
         if (products.length === 0) {
+            const emptyIcon = this.currentFilter === 'computers' ? 'fa-desktop' : 'fa-laptop';
+            const emptyMsg = this.currentFilter === 'computers' ? 'لا توجد أجهزة كمبيوتر حالياً' : 'لا توجد منتجات';
             container.innerHTML = `
                 <div style="grid-column: 1 / -1; text-align: center; padding: 60px 20px;">
-                    <i class="fas fa-laptop" style="font-size: 4rem; color: #e2e8f0; margin-bottom: 20px;"></i>
-                    <h3 style="color: #64748b; margin-bottom: 10px;">لا توجد منتجات</h3>
+                    <i class="fas ${emptyIcon}" style="font-size: 4rem; color: #e2e8f0; margin-bottom: 20px;"></i>
+                    <h3 style="color: #64748b; margin-bottom: 10px;">${emptyMsg}</h3>
                 </div>
             `;
             return;
         }
 
         const accessories = products.filter(p => p.category === 'accessories');
-        const laptops = products.filter(p => p.category !== 'accessories');
+        const computers = products.filter(p => p.category === 'computers');
+        const laptops = products.filter(p => p.category !== 'accessories' && p.category !== 'computers');
 
         function laptopSubFor(product) {
             if (product.category === 'gaming') return 'gaming';
@@ -217,7 +221,11 @@ class ProductManager {
         const filteredAccessories = accessories.filter(p => this.currentAccessorySubfilter === 'all' || accessoryTypeFor(p) === this.currentAccessorySubfilter);
 
         let html = '';
-        if (this.currentFilter !== 'accessories') {
+        const showLaptops = this.currentFilter !== 'accessories' && this.currentFilter !== 'computers' && (!productsToShow || laptops.length > 0);
+        const showComputers = this.currentFilter === 'computers' || ((this.currentFilter === 'all' || productsToShow) && computers.length > 0);
+        const showAccessories = this.currentFilter === 'accessories' || ((this.currentFilter === 'all' || productsToShow) && accessories.length > 0);
+
+        if (showLaptops) {
             html += `
             <div style="grid-column: 1 / -1;">
                 <div style="text-align: right; margin-bottom: 12px;">
@@ -232,9 +240,19 @@ class ProductManager {
             </div>`;
         }
 
-        if (this.currentFilter !== 'laptops') {
+        if (showComputers) {
             html += `
-            <div style="grid-column: 1 / -1; margin-top: 40px;">
+            <div style="grid-column: 1 / -1; ${showLaptops ? 'margin-top: 40px;' : ''}">
+                <div style="text-align: right; margin-bottom: 16px;">
+                    <h3 style="color: #1e293b; font-size: 1.35rem; margin: 0;"><i class="fas fa-desktop" style="color: #3b82f6; margin-left: 8px;"></i> أجهزة الكمبيوتر</h3>
+                </div>
+                <div class="products-grid">${computers.map(product => this._productCardHTML(product)).join('')}</div>
+            </div>`;
+        }
+
+        if (showAccessories) {
+            html += `
+            <div style="grid-column: 1 / -1; ${(showLaptops || showComputers) ? 'margin-top: 40px;' : ''}">
                 <div style="text-align: right; margin-bottom: 12px;">
                     <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-start;">
                         <button class="filter-btn accessory-subfilter ${this.currentAccessorySubfilter === 'all' ? 'active' : ''}" data-sub="all">الكل</button>
@@ -397,30 +415,41 @@ function setupEventListeners() {
     }
 
     const showLaptopsBtn = document.getElementById('show-laptops-btn');
+    const showComputersBtn = document.getElementById('show-computers-btn');
     const showAccessoriesBtn = document.getElementById('show-accessories-btn');
     const productsArea = document.getElementById('products-area');
 
     function revealProductsArea() { if (productsArea) productsArea.style.display = 'block'; }
 
+    function selectSection(filter) {
+        revealProductsArea();
+        document.querySelectorAll('#product-filters .filter-btn').forEach(b => b.classList.remove('active'));
+        const btn = document.querySelector(`#product-filters .filter-btn[data-filter="${filter}"]`);
+        if (btn) btn.classList.add('active');
+        productManager.filterByCategory(filter);
+    }
+
     if (showLaptopsBtn) {
-        showLaptopsBtn.addEventListener('click', () => {
-            revealProductsArea();
-            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
-            const btn = document.querySelector('.filter-btn[data-filter="laptops"]');
-            if (btn) btn.classList.add('active');
-            productManager.filterByCategory('laptops');
-        });
+        showLaptopsBtn.addEventListener('click', () => selectSection('laptops'));
+    }
+
+    if (showComputersBtn) {
+        showComputersBtn.addEventListener('click', () => selectSection('computers'));
     }
 
     if (showAccessoriesBtn) {
-        showAccessoriesBtn.addEventListener('click', () => {
-            revealProductsArea();
-            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
-            const btn = document.querySelector('.filter-btn[data-filter="accessories"]');
-            if (btn) btn.classList.add('active');
-            productManager.filterByCategory('accessories');
-        });
+        showAccessoriesBtn.addEventListener('click', () => selectSection('accessories'));
     }
+
+    document.querySelectorAll('.category-card[data-category]').forEach(card => {
+        card.style.cursor = 'pointer';
+        card.addEventListener('click', () => {
+            const cat = card.dataset.category;
+            selectSection(cat);
+            const productsEl = document.getElementById('products');
+            if (productsEl) productsEl.scrollIntoView({ behavior: 'smooth' });
+        });
+    });
    
     const cartIcon = document.getElementById('cart-icon');
     const closeCart = document.getElementById('close-cart');

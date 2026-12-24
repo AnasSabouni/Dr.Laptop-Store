@@ -149,6 +149,14 @@
                     <p>أحدث التقنيات</p>
                 </div>
 
+                <div class="category-card" data-category="computers">
+                    <div class="category-icon">
+                        <i class="fas fa-desktop"></i>
+                    </div>
+                    <h3>كمبيوتر مكتبي</h3>
+                    <p>تجميعات وأجهزة مكتبية</p>
+                </div>
+
                 <div class="category-card" data-category="accessories">
                     <div class="category-icon">
                         <i class="fas fa-laptop"></i>
@@ -167,6 +175,8 @@
                 <h2 class="section-title">
                     <span class="section-main">اللابتوبات</span>
                     <span style="color:var(--gray); margin:0 10px; font-weight:600;">/</span>
+                    <span class="section-main">الكمبيوتر</span>
+                    <span style="color:var(--gray); margin:0 10px; font-weight:600;">/</span>
                     <span class="section-main">الاكسسوارات</span>
                 </h2>
                 <p class="section-subtitle">اختر القسم أو استخدم المرشحات لعرض المنتجات</p>
@@ -177,6 +187,7 @@
                     <p style="color:var(--gray); font-size:1.05rem; margin-bottom:20px;">اختر القسم لعرض المنتجات</p>
                     <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
                         <button id="show-laptops-btn" class="btn btn-primary">عرض اللابتوبات</button>
+                        <button id="show-computers-btn" class="btn btn-primary">عرض الكمبيوتر</button>
                         <button id="show-accessories-btn" class="btn btn-primary">عرض الاكسسوارات</button>
                     </div>
                 </div>
@@ -196,6 +207,7 @@
             <!-- تم إخفاء الفلاتر مبدئيًا وتوجد شبكة المنتجات والـ loader داخل #products-area -->
             <div class="filters" id="product-filters" style="display:none;">
                 <button class="filter-btn active" data-filter="laptops">اللابتوبات</button>
+                <button class="filter-btn" data-filter="computers">الكمبيوتر</button>
                 <button class="filter-btn" data-filter="accessories">الاكسسوارات</button>
             </div>
         </div>

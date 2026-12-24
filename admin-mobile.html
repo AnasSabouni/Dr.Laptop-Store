@@ -603,8 +603,8 @@
 
         .type-switch {
             display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
             background: var(--bg);
             padding: 4px;
             border-radius: 12px;
@@ -1150,6 +1150,7 @@
                 <button type="button" class="chip-btn" data-filter="premium">هندسي / فائق</button>
                 <button type="button" class="chip-btn" data-filter="business">أعمال</button>
                 <button type="button" class="chip-btn" data-filter="student">طلاب</button>
+                <button type="button" class="chip-btn" data-filter="computers">كمبيوتر</button>
                 <button type="button" class="chip-btn" data-filter="accessories">إكسسوارات</button>
                 <button type="button" class="chip-btn" data-filter="out">نفذ</button>
             </div>
@@ -1172,6 +1173,9 @@
                 <div class="type-switch">
                     <button type="button" class="type-btn active" id="type-laptop-btn" onclick="setEditorType('laptop')">
                         <i class="fas fa-laptop"></i> لابتوب
+                    </button>
+                    <button type="button" class="type-btn" id="type-computer-btn" onclick="setEditorType('computer')">
+                        <i class="fas fa-desktop"></i> كمبيوتر
                     </button>
                     <button type="button" class="type-btn" id="type-accessory-btn" onclick="setEditorType('accessory')">
                         <i class="fas fa-plug"></i> إكسسوار
@@ -1205,6 +1209,7 @@
                             <option value="business">لابتوبات الأعمال</option>
                             <option value="student" selected>لابتوبات الطلاب</option>
                             <option value="premium">لابتوبات هندسية / فائقة</option>
+                            <option value="computers">كمبيوتر مكتبي (PC)</option>
                             <option value="budget">خيارات اقتصادية</option>
                             <option value="used">مستعملة</option>
                             <option value="accessories">إكسسوارات</option>
@@ -1427,6 +1432,7 @@
             business: 'أعمال',
             student: 'طلاب',
             premium: 'هندسي / فائق',
+            computers: 'كمبيوتر',
             budget: 'اقتصادي',
             used: 'مستعمل',
             accessories: 'إكسسوارات'
@@ -1702,12 +1708,15 @@
         function setEditorType(type) {
             editorType = type;
             document.getElementById('type-laptop-btn').classList.toggle('active', type === 'laptop');
+            document.getElementById('type-computer-btn').classList.toggle('active', type === 'computer');
             document.getElementById('type-accessory-btn').classList.toggle('active', type === 'accessory');
             document.getElementById('specs-section').classList.toggle('hidden', type === 'accessory');
             const cat = document.getElementById('f-category');
             if (type === 'accessory') {
                 cat.value = 'accessories';
-            } else if (cat.value === 'accessories') {
+            } else if (type === 'computer') {
+                cat.value = 'computers';
+            } else if (cat.value === 'accessories' || cat.value === 'computers') {
                 cat.value = 'student';
             }
         }
@@ -1758,8 +1767,9 @@
             document.getElementById('f-instock').checked = product.inStock !== false;
 
             const isAcc = product.category === 'accessories';
-            setEditorType(isAcc ? 'accessory' : 'laptop');
-            document.getElementById('f-category').value = product.category || (isAcc ? 'accessories' : 'student');
+            const isPc = product.category === 'computers';
+            setEditorType(isAcc ? 'accessory' : (isPc ? 'computer' : 'laptop'));
+            document.getElementById('f-category').value = product.category || (isAcc ? 'accessories' : (isPc ? 'computers' : 'student'));
 
             document.getElementById('f-processor').value = product.specs?.processor || '';
             document.getElementById('f-ram').value = product.specs?.ram || '';
@@ -1806,7 +1816,7 @@
                 price,
                 currency: 'USD',
                 description,
-                category: editorType === 'accessory' ? 'accessories' : category,
+                category: editorType === 'accessory' ? 'accessories' : (editorType === 'computer' ? 'computers' : category),
                 discount,
                 inStock,
                 image: mainImage,
