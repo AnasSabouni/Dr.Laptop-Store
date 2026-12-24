@@ -946,8 +946,8 @@
                         </span>
                     </td>
                     <td>
-                        <span class="status-badge ${product.inStock ? 'status-in-stock' : 'status-out-of-stock'}">
-                            ${product.inStock ? 'متوفر' : 'نفذ'}
+                        <span class="status-badge ${product.inStock !== false ? 'status-in-stock' : 'status-out-of-stock'}">
+                            ${product.inStock !== false ? 'متوفر' : 'نفذ'}
                         </span>
                     </td>
                     <td>

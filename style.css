@@ -1156,3 +1156,26 @@ body.no-scroll {
         font-size: 14px;
     }
 }
+
+/* ===== حالة نفذت الكمية ===== */
+.product-card.out-of-stock {
+    opacity: 0.78;
+}
+
+.product-card.out-of-stock .product-image img {
+    filter: grayscale(0.45);
+}
+
+.product-badge.out-of-stock-badge {
+    background: #dc2626;
+    color: #fff;
+    z-index: 2;
+}
+
+.add-to-cart:disabled,
+.add-to-cart:disabled:hover {
+    background: #94a3b8;
+    color: #fff;
+    cursor: not-allowed;
+    transform: none;
+}

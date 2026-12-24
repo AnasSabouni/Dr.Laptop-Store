@@ -1425,6 +1425,7 @@
     <script>
         const PRODUCTS_KEY = 'drlaptop-products';
         const GH_KEY = 'github_settings';
+        const LAST_PUSH_KEY = 'drlaptop-last-push-ts';
         const FALLBACK_IMG = 'https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=400';
 
         const CATEGORY_NAMES = {
@@ -1444,6 +1445,8 @@
         let editorType = 'laptop';
         let editorImages = [];
         let toastTimer = null;
+        let pushQueue = Promise.resolve();
+        const busyStockIds = new Set();
 
         // ===== التهيئة =====
         document.addEventListener('DOMContentLoaded', async () => {
@@ -1689,13 +1692,13 @@
                             </div>
                         </div>
                         <div class="card-actions">
-                            <button type="button" class="act-btn edit" onclick="editProduct(${p.id})">
+                            <button type="button" class="act-btn edit" onclick="editProduct('${escapeHtml(p.id)}')">
                                 <i class="fas fa-pen"></i> تعديل
                             </button>
-                            <button type="button" class="act-btn ${isAvail ? 'stock-off' : 'stock-on'}" onclick="toggleStock(${p.id})">
+                            <button type="button" class="act-btn ${isAvail ? 'stock-off' : 'stock-on'}" data-stock-id="${escapeHtml(p.id)}" onclick="toggleStock('${escapeHtml(p.id)}', this)">
                                 <i class="fas ${isAvail ? 'fa-ban' : 'fa-check'}"></i> ${isAvail ? 'تعليم نفذ' : 'إرجاع متوفر'}
                             </button>
-                            <button type="button" class="act-btn delete" onclick="deleteProduct(${p.id})" aria-label="حذف">
+                            <button type="button" class="act-btn delete" onclick="deleteProduct('${escapeHtml(p.id)}')" aria-label="حذف">
                                 <i class="fas fa-trash"></i>
                             </button>
                         </div>
@@ -1855,12 +1858,30 @@
         }
 
         async function toggleStock(id) {
+            const key = String(id);
+            if (busyStockIds.has(key)) return;
             const idx = products.findIndex(p => p.id == id);
             if (idx === -1) return;
-            products[idx].inStock = products[idx].inStock === false;
+
+            const newState = products[idx].inStock === false;
+            products[idx].inStock = newState;
+            busyStockIds.add(key);
             writeLocalProducts(products);
             renderProducts();
-            await pushFileWithFeedback('products.json', products, 'تحديث حالة التوفر من الهاتف');
+
+            const liveBtn = document.querySelector(`[data-stock-id="${CSS.escape ? CSS.escape(key) : key}"]`);
+            if (!hasGhConfig()) {
+                showToast(newState ? 'تم إرجاع المنتج إلى متوفر (محلياً)' : 'تم تعليم المنتج كـ نفذ (محلياً)', 'success');
+                busyStockIds.delete(key);
+                return;
+            }
+
+            try {
+                await pushFileWithFeedback('products.json', products, newState ? 'إرجاع منتج متوفر من الهاتف' : 'تعليم منتج نفذ من الهاتف', liveBtn);
+            } finally {
+                busyStockIds.delete(key);
+                renderProducts();
+            }
         }
 
         async function deleteProduct(id) {
@@ -2043,72 +2064,83 @@
             return btoa(bin);
         }
 
-        async function pushFileWithFeedback(path, dataObj, message, btn = null) {
+        function pushFileWithFeedback(path, dataObj, message, btn = null) {
             if (!hasGhConfig()) {
                 showToast('تم الحفظ على الهاتف محلياً فقط', 'success');
-                return false;
+                return Promise.resolve(false);
             }
 
-            const original = btn ? btn.innerHTML : '';
-            if (btn) {
-                btn.disabled = true;
-                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري المزامنة...';
-            }
-
-            const gh = getGhSettings();
-            const url = `https://api.github.com/repos/${gh.owner}/${gh.repo}/contents/${path}`;
-
-            try {
-                let sha = '';
-                const getRes = await fetch(url, {
-                    headers: { 'Authorization': `Bearer ${gh.token}` }
-                });
-                if (getRes.ok) {
-                    const meta = await getRes.json();
-                    sha = meta.sha;
-                }
-
-                const body = {
-                    message,
-                    content: utf8ToB64(JSON.stringify(dataObj, null, 2))
-                };
-                if (sha) body.sha = sha;
-
-                const putRes = await fetch(url, {
-                    method: 'PUT',
-                    headers: {
-                        'Authorization': `Bearer ${gh.token}`,
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify(body)
-                });
-
-                if (putRes.ok) {
-                    showToast('تم الحفظ والرفع إلى المتجر المباشر!', 'success');
-                    return true;
-                } else {
-                    const err = await putRes.json().catch(() => ({}));
-                    showToast(`حُفظ محلياً، فشل الرفع: ${err.message || putRes.status}`, 'error');
-                    return false;
-                }
-            } catch (e) {
-                showToast('حُفظ محلياً، تعذر الاتصال بـ GitHub', 'error');
-                return false;
-            } finally {
+            const task = async () => {
+                const original = btn ? btn.innerHTML : '';
                 if (btn) {
-                    btn.disabled = false;
-                    btn.innerHTML = original;
+                    btn.disabled = true;
+                    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري المزامنة...';
                 }
-            }
+
+                const gh = getGhSettings();
+                const url = `https://api.github.com/repos/${gh.owner}/${gh.repo}/contents/${path}`;
+
+                try {
+                    let sha = '';
+                    const getRes = await fetch(url + '?t=' + Date.now(), {
+                        headers: { 'Authorization': `Bearer ${gh.token}` }
+                    });
+                    if (getRes.ok) {
+                        const meta = await getRes.json();
+                        sha = meta.sha;
+                    }
+
+                    const body = {
+                        message,
+                        content: utf8ToB64(JSON.stringify(dataObj, null, 2))
+                    };
+                    if (sha) body.sha = sha;
+
+                    const putRes = await fetch(url, {
+                        method: 'PUT',
+                        headers: {
+                            'Authorization': `Bearer ${gh.token}`,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(body)
+                    });
+
+                    if (putRes.ok) {
+                        if (path === 'products.json') {
+                            try { localStorage.setItem(LAST_PUSH_KEY, String(Date.now())); } catch (e) {}
+                        }
+                        showToast('تم الحفظ والرفع إلى المتجر المباشر!', 'success');
+                        return true;
+                    } else {
+                        const err = await putRes.json().catch(() => ({}));
+                        showToast(`حُفظ محلياً، فشل الرفع: ${err.message || putRes.status}`, 'error');
+                        return false;
+                    }
+                } catch (e) {
+                    showToast('حُفظ محلياً، تعذر الاتصال بـ GitHub', 'error');
+                    return false;
+                } finally {
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.innerHTML = original;
+                    }
+                }
+            };
+
+            const next = pushQueue.then(task, task);
+            pushQueue = next.catch(() => {});
+            return next;
         }
 
         async function pullFromServer(silent = false, preferGitHubApi = false) {
             const gh = getGhSettings();
             let loadedProducts = false;
+            const lastPushTs = Number(localStorage.getItem(LAST_PUSH_KEY) || 0);
+            const recentlyPushed = lastPushTs > 0 && (Date.now() - lastPushTs) < 180000;
 
             const tryGitHubApi = async () => {
                 if (!hasGhConfig()) return false;
-                const prodUrl = `https://api.github.com/repos/${gh.owner}/${gh.repo}/contents/products.json`;
+                const prodUrl = `https://api.github.com/repos/${gh.owner}/${gh.repo}/contents/products.json?t=${Date.now()}`;
                 const res = await fetch(prodUrl, {
                     headers: {
                         'Authorization': `Bearer ${gh.token}`,
@@ -2124,7 +2156,7 @@
                 if (!silent) showToast(`تم جلب ${products.length} منتج من GitHub`, 'success');
 
                 try {
-                    const setUrl = `https://api.github.com/repos/${gh.owner}/${gh.repo}/contents/settings.json`;
+                    const setUrl = `https://api.github.com/repos/${gh.owner}/${gh.repo}/contents/settings.json?t=${Date.now()}`;
                     const sRes = await fetch(setUrl, {
                         headers: {
                             'Authorization': `Bearer ${gh.token}`,
@@ -2154,15 +2186,15 @@
             };
 
             try {
-                if (preferGitHubApi && hasGhConfig()) {
+                if ((preferGitHubApi || recentlyPushed) && hasGhConfig()) {
                     loadedProducts = await tryGitHubApi();
                 }
-                if (!loadedProducts) {
+                if (!loadedProducts && !recentlyPushed) {
                     loadedProducts = await tryLocalJson();
                 }
             } catch (e) {}
 
-            if (!loadedProducts && !preferGitHubApi && hasGhConfig()) {
+            if (!loadedProducts && !preferGitHubApi && !recentlyPushed && hasGhConfig()) {
                 try {
                     loadedProducts = await tryGitHubApi();
                 } catch (e) {}

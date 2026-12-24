@@ -42,9 +42,13 @@ class CartManager {
 
     add(productId) {
         const products = StorageManager.getProducts();
-        const product = products.find(p => p.id === productId);
+        const product = products.find(p => p.id == productId);
         if (!product) return;
-        const existingItem = this.items.find(item => item.id === productId);
+        if (product.inStock === false) {
+            this.showNotification(`عذراً، ${product.name} غير متوفر حالياً`, true);
+            return;
+        }
+        const existingItem = this.items.find(item => item.id == productId);
         if (existingItem) {
             existingItem.quantity += 1;
         } else {
@@ -129,12 +133,12 @@ class CartManager {
         return this.items.reduce((total, item) => total + (CurrencyManager.toSyp(item.price) * item.quantity), 0);
     }
 
-    showNotification(message) {
+    showNotification(message, isError = false) {
         const notification = document.createElement('div');
         notification.className = 'notification';
         notification.innerHTML = `
-            <div style="background: #10b981; color: white; padding: 15px 20px; border-radius: 8px; position: fixed; top: 100px; right: 20px; z-index: 1002; box-shadow: 0 5px 15px rgba(0,0,0,0.2); animation: slideIn 0.3s ease;">
-                <i class="fas fa-check-circle" style="margin-left: 10px;"></i>
+            <div style="background: ${isError ? '#dc2626' : '#10b981'}; color: white; padding: 15px 20px; border-radius: 8px; position: fixed; top: 100px; right: 20px; z-index: 1002; box-shadow: 0 5px 15px rgba(0,0,0,0.2); animation: slideIn 0.3s ease;">
+                <i class="fas fa-${isError ? 'exclamation-circle' : 'check-circle'}" style="margin-left: 10px;"></i>
                 ${message}
             </div>
         `;
@@ -266,9 +270,13 @@ class ProductManager {
     }
 
     _productCardHTML(product) {
+        const isOut = product.inStock === false;
+        const badgeHTML = isOut
+            ? `<div class="product-badge out-of-stock-badge">نفذت الكمية</div>`
+            : (product.discount > 0 ? `<div class="product-badge">خصم ${product.discount}%</div>` : '');
         return `
-            <div class="product-card">
-                ${product.discount > 0 ? `<div class="product-badge">خصم ${product.discount}%</div>` : ''}
+            <div class="product-card${isOut ? ' out-of-stock' : ''}">
+                ${badgeHTML}
                 <div class="product-image">
                     <img src="${product.image}" alt="${product.name}" onerror="this.src='https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=400'">
                 </div>
@@ -285,7 +293,9 @@ class ProductManager {
                         <span class="current-price">${CurrencyManager.formatSyp(product.discount > 0 ? product.price * (1 - product.discount/100) : product.price)}</span>
                     </div>
                     <div class="product-actions">
-                        <button class="add-to-cart" onclick="cart.add(${product.id})"><i class="fas fa-cart-plus"></i> أضف للسلة</button>
+                        <button class="add-to-cart" ${isOut ? 'disabled' : `onclick="cart.add(${product.id})"`}>
+                            <i class="fas ${isOut ? 'fa-ban' : 'fa-cart-plus'}"></i> ${isOut ? 'نفذت الكمية' : 'أضف للسلة'}
+                        </button>
                         <button class="view-details" onclick="showProductDetails(${product.id})"><i class="fas fa-eye"></i> تفاصيل</button>
                         <button class="zoom-view" onclick="showProductZoom(${product.id})"><i class="fas fa-search-plus"></i> تكبير</button>
                     </div>
@@ -297,16 +307,18 @@ class ProductManager {
 
 function showProductDetails(productId) {
     const products = StorageManager.getProducts();
-    const product = products.find(p => p.id === productId);
+    const product = products.find(p => p.id == productId);
     if (!product) return;
+    const isOut = product.inStock === false;
     const modalHTML = `
         <div class="modal-overlay" id="product-modal" style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 20px;">
             <div style="background: white; border-radius: 15px; max-width: 900px; width: 100%; max-height: 90vh; overflow-y: auto; position: relative;">
                 <button onclick="closeModal()" style="position: absolute; top: 15px; left: 15px; background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #333;">&times;</button>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px; padding: 30px;">
-                    <div><img src="${product.image}" alt="${product.name}" style="width: 100%; border-radius: 10px;"></div>
+                    <div><img src="${product.image}" alt="${product.name}" style="width: 100%; border-radius: 10px; ${isOut ? 'opacity: 0.65; filter: grayscale(0.35);' : ''}"></div>
                     <div>
                         <h2 style="margin-bottom: 15px; color: #1e293b;">${product.name}</h2>
+                        ${isOut ? `<span style="display: inline-block; background: #fee2e2; color: #dc2626; font-weight: 700; padding: 4px 12px; border-radius: 999px; margin-bottom: 14px;">نفذت الكمية</span>` : ''}
                         <p style="color: #64748b; margin-bottom: 20px;">${product.description}</p>
                         <div style="margin-bottom: 20px;">
                             <h3 style="margin-bottom: 10px; color: #1e293b;"><i class="fas fa-list-alt"></i> المواصفات</h3>
@@ -324,7 +336,7 @@ function showProductDetails(productId) {
                                 <span style="background: #ef4444; color: white; padding: 5px 10px; border-radius: 20px;">خصم ${product.discount}%</span>
                             ` : `<span style="font-size: 1.8rem; font-weight: 800; color: #3b82f6;">${CurrencyManager.formatSyp(product.price)}</span>`}
                         </div>
-                        <button onclick="cart.add(${product.id}); closeModal();" style="background: #3b82f6; color: white; border: none; padding: 15px 30px; border-radius: 8px; font-size: 1.1rem; cursor: pointer; width: 100%;"><i class="fas fa-cart-plus"></i> أضف إلى السلة</button>
+                        <button ${isOut ? 'disabled' : `onclick="cart.add(${product.id}); closeModal();"`} style="background: ${isOut ? '#94a3b8' : '#3b82f6'}; color: white; border: none; padding: 15px 30px; border-radius: 8px; font-size: 1.1rem; cursor: ${isOut ? 'not-allowed' : 'pointer'}; width: 100%;"><i class="fas ${isOut ? 'fa-ban' : 'fa-cart-plus'}"></i> ${isOut ? 'نفذت الكمية' : 'أضف إلى السلة'}</button>
                     </div>
                 </div>
             </div>
